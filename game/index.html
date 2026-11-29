@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wreckyard — a physics sandbox</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #2f3330; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; color: #e8e2d2; }
+  #game-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+
+  #topbar {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 10;
+    display: flex; align-items: center; gap: 8px; flex-wrap: nowrap;
+    padding: 7px 12px; background: rgba(47, 51, 48, 0.94);
+    border-bottom: 2px solid #d8a24a;
+  }
+  #logo { font-size: 20px; font-weight: 800; letter-spacing: 1px; color: #f2e9d0; white-space: nowrap; }
+  #logo span { color: #d8a24a; }
+  #hud-level { font-size: 14px; font-weight: 700; color: #e8e2d2; white-space: nowrap; }
+  #hud-goal { font-size: 12px; color: #c9c2a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 230px; }
+  .spacer { flex: 1; }
+  .btn {
+    background: #3d423d; color: #e8e2d2; border: 1px solid #5a6058;
+    border-radius: 6px; padding: 6px 10px; font-size: 13px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { background: #4c524a; }
+  .btn.active { background: #d8a24a; color: #2f3330; border-color: #d8a24a; }
+  select.btn { padding: 5px 6px; }
+  .stat { font-size: 12px; color: #a8a894; white-space: nowrap; }
+  .stat b { color: #e8e2d2; }
+
+  #toolbar {
+    position: absolute; left: 10px; top: 64px; z-index: 10;
+    display: flex; flex-direction: column; gap: 6px; width: 148px;
+    padding: 8px; background: rgba(47, 51, 48, 0.92); border-radius: 10px;
+    border: 1px solid #5a6058;
+  }
+  #toolbar h2 { font-size: 11px; letter-spacing: 2px; color: #a8a894; text-transform: uppercase; margin: 2px 2px 4px; }
+  .tool {
+    display: flex; align-items: center; gap: 8px; text-align: left;
+    background: #3d423d; color: #e8e2d2; border: 1px solid #5a6058;
+    border-radius: 6px; padding: 7px 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .tool:hover { background: #4c524a; }
+  .tool.active { background: #d8a24a; color: #2f3330; border-color: #d8a24a; }
+  .tool-icon { font-size: 16px; width: 20px; text-align: center; }
+  .tool-label { flex: 1; }
+  .tool-key { font-size: 10px; opacity: 0.6; border: 1px solid currentColor; border-radius: 3px; padding: 0 4px; }
+
+  #sliders {
+    position: absolute; right: 10px; top: 64px; z-index: 10; width: 190px;
+    padding: 10px 12px; background: rgba(47, 51, 48, 0.92); border-radius: 10px;
+    border: 1px solid #5a6058; font-size: 12px;
+  }
+  #sliders label { display: flex; justify-content: space-between; margin-bottom: 2px; color: #c9c2a8; }
+  #sliders input { width: 100%; margin-bottom: 8px; accent-color: #d8a24a; }
+  #sliders .row { display: flex; gap: 6px; }
+  #sliders .row .btn { flex: 1; text-align: center; }
+
+  #bottombar {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 10;
+    display: flex; align-items: center; gap: 14px;
+    padding: 7px 14px; background: rgba(47, 51, 48, 0.94);
+    border-top: 1px solid #5a6058; font-size: 12px; color: #a8a894;
+  }
+  #hud-hint { flex: 1; color: #c9c2a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hud-par { color: #d8a24a; font-weight: 700; }
+</style>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+
+<header id="topbar">
+  <div id="logo">WRECK<span>YARD</span></div>
+  <div id="hud-level">Free Play</div>
+  <div id="hud-goal">Build · Break · Rebuild</div>
+  <div class="spacer"></div>
+  <span class="stat" id="hud-parts">Parts: 0</span>
+  <span class="stat" id="hud-bombs">Bombs: 0</span>
+  <span class="stat" id="hud-par">Par: —</span>
+  <select class="btn" id="level-select" title="Challenge level"></select>
+  <button class="btn" id="btn-play">⏸ Pause</button>
+</header>
+
+<nav id="toolbar" aria-label="Build tools">
+  <h2>Build tools</h2>
+</nav>
+
+<aside id="sliders">
+  <label><span>Gravity</span><span id="gravity-val">980 px/s²</span></label>
+  <input type="range" id="gravity" min="0" max="1800" step="20" value="980">
+  <label><span>Wind</span><span id="wind-val">0 px/s²</span></label>
+  <input type="range" id="wind" min="-300" max="300" step="10" value="0">
+  <div class="row">
+    <button class="btn" id="btn-slowmo">🐢 Slow-mo</button>
+    <button class="btn" id="btn-reset">↺ Reset</button>
+  </div>
+  <div class="row">
+    <button class="btn" id="btn-clear">✕ Clear</button>
+    <button class="btn" id="btn-chaos">💥 Chaos</button>
+  </div>
+  <div class="row">
+    <button class="btn" id="btn-sound">🔊 Sound</button>
+    <button class="btn" id="btn-help" title="Drag to build beams. Scroll to zoom. Space+drag to pan. R rotates crates. P pauses.">? Help</button>
+  </div>
+</aside>
+
+<footer id="bottombar">
+  <span id="hud-hint">Drag to build beams.</span>
+  <span>1-0 tools · Space+drag pan · Scroll zoom · R rotate · P pause</span>
+</footer>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
