@@ -11,6 +11,12 @@ export class Particle {
     this.life = life; this.maxLife = life; this.size = size; this.colour = colour; this.kind = kind;
   }
   step(dt) {
+    if (this.kind === 'ring') {
+      // A blast ring only grows and fades; gravity would drag it down.
+      this.size += 450 * dt;
+      this.life -= dt;
+      return;
+    }
     this.x += this.vx * dt;
     this.y += this.vy * dt;
     this.vy += 500 * dt;
@@ -181,9 +187,11 @@ export class World {
   }
 
   explodeVisual(x, y) {
-    this.burst(x, y, 26, '#e8a34a', 'fire');
-    this.burst(x, y, 18, '#5a5148', 'smoke');
-    this.burst(x, y, 10, '#c9b896', 'dust');
+    this.burst(x, y, 40, '#e8a34a', 'fire');
+    this.burst(x, y, 26, '#5a5148', 'smoke');
+    this.burst(x, y, 16, '#c9b896', 'dust');
+    // An expanding blast ring, so the explosion reads as force, not just smoke.
+    this.particles.push(new Particle(x, y, 0, 0, 0.9, 14, '#e8a34a', 'ring'));
     this.shake = Math.max(this.shake, 14);
   }
 

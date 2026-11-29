@@ -177,114 +177,164 @@ export function starsFor(level, world) {
 
 export const SHOT_SCENES = {
   bridge: {
-    steps: 175,
-    camera: { x: 1120, y: 900, zoom: 0.8 },
+    steps: 165,
+    // Tight on the bridge: it spans the play area between the two panels.
+    camera: { x: 1211, y: 860, zoom: 0.9 },
     setup(world) {
-      chasmGround(world, 900, 1350);
-      world.flags.push({ x: 1520, y: WORLD.groundY, label: 'FLAG' });
-      // A long wooden bridge, triangulated, already sagging under the ball.
-      // Deck joints land exactly on both cliff edges so the truss is anchored.
-      // The deck sits a hair below the cliff tops so the ball rolls on smoothly.
+      chasmGround(world, 700, 1600);
+      world.flags.push({ x: 1680, y: WORLD.groundY, label: 'FLAG' });
+      // A long deep-truss bridge (9 spans, apex 200 above the deck), already
+      // carrying a wheel car, two balls and a crate when the middle gives way.
       const deckY = WORLD.groundY + 4;
-      const joints = [880, 970, 1060, 1150, 1240, 1350];
+      const joints = [700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600];
       for (let i = 0; i < joints.length - 1; i++) {
-        world.buildBeam(joints[i], deckY, joints[i + 1], deckY, 'wood');
+        // The middle span is built broken: no deck beam, one diagonal short,
+        // so the bridge reads as breaking with the car tilted into the gap.
+        // (A mid-run cut unzipped the whole truss in testing; a staged gap
+        // freezes at the dramatic moment instead of falling to rubble.)
+        if (joints[i] !== 1100) world.buildBeam(joints[i], deckY, joints[i + 1], deckY, 'wood');
         const ax = (joints[i] + joints[i + 1]) / 2;
-        world.buildBeam(joints[i], deckY, ax, deckY - 55, 'wood');
-        world.buildBeam(joints[i + 1], deckY, ax, deckY - 55, 'wood');
+        world.buildBeam(joints[i], deckY, ax, deckY - 200, 'wood');
+        if (joints[i] !== 1100) world.buildBeam(joints[i + 1], deckY, ax, deckY - 200, 'wood');
+        world.buildBeam(ax, deckY - 200, ax, deckY, 'wood');
       }
-      world.spawnBox(560, WORLD.groundY - 30);
-      world.spawnWheel(1250, deckY - 60, false);
+      // A wrecking-ball crane on the left cliff: mast, jib truss, ball on a rope.
+      const mastX = [700, 745];
+      for (let y = WORLD.groundY; y > 720; y -= 90) {
+        world.buildBeam(mastX[0], y, mastX[0], y - 90, 'steel');
+        world.buildBeam(mastX[1], y, mastX[1], y - 90, 'steel');
+        world.buildBeam(mastX[0], y, mastX[1], y, 'steel');
+        world.buildBeam(mastX[0], y, mastX[1], y - 90, 'steel');
+      }
+      world.buildBeam(mastX[0], 720, mastX[1], 720, 'steel');
+      for (let x = 700; x < 1000; x += 100) {
+        world.buildBeam(x, 720, x + 100, 720, 'steel');
+        world.buildBeam(x, 790, x + 100, 790, 'steel');
+        world.buildBeam(x, 720, x, 790, 'steel');
+        world.buildBeam(x, 720, x + 100, 790, 'steel');
+      }
+      for (const p of world.engine.points) {
+        const atFoot = Math.abs(p.y - WORLD.groundY) < 5 && (Math.abs(p.x - 700) < 3 || Math.abs(p.x - 745) < 3);
+        const atMastTop = Math.abs(p.y - 720) < 3 && (Math.abs(p.x - 700) < 3 || Math.abs(p.x - 745) < 3);
+        const atJibRoot = Math.abs(p.y - 720) < 3 && Math.abs(p.x - 700) < 3;
+        if (atFoot || atMastTop || atJibRoot) p.pinned = true;
+      }
+      const wreckBall = world.spawnBall(900, 960);
+      world.buildRope(900, 790, 900, 960);
+      wreckBall.kick(2, 0);
+      // A single wheel staged on the solid right half of the deck; a whole
+      // car on the broken span fell into the gap in testing.
+      world.spawnWheel(1330, deckY - 26, false);
+      world.spawnBox(1400, WORLD.groundY - 40);
       // Pin the two end joints to the cliffs: a staged bridge is a pinned
       // truss, so the sag and the cut read instead of the whole span sliding.
       for (const p of world.engine.points) {
-        if (Math.abs(p.y - deckY) < 3 && (Math.abs(p.x - 880) < 3 || Math.abs(p.x - 1350) < 3)) {
+        if (Math.abs(p.y - deckY) < 3 && (Math.abs(p.x - 700) < 3 || Math.abs(p.x - 1600) < 3)) {
           p.pinned = true;
         }
       }
-      // The ball starts on the deck, mid-span, rolling toward the flag.
-      const ball = world.spawnBall(1080, WORLD.groundY - 50);
-      ball.kick(2.5, 0);
+      // Two balls flung across the span as it breaks.
+      const ball1 = world.spawnBall(1000, WORLD.groundY - 80);
+      ball1.kick(4, -3.5);
+      const ball2 = world.spawnBall(1450, WORLD.groundY - 90);
+      ball2.kick(-3.5, -3);
     },
-    midStep(world, i) {
-      // Mid-collapse: cut the middle deck beam and one of its diagonals late,
-      // so the span sags under the ball when the frame freezes.
-      if (i === 150) {
-        const links = world.engine.links.filter((l) => l.kind === 'beam' && l.material === 'wood');
-        const mid = links.filter((l) => Math.abs((l.a.x + l.b.x) / 2 - 1125) < 50);
-        for (const l of mid.slice(0, 2)) world.engine.removeLink(l);
-      }
+    midStep() {
+      // No mid-run cut: the break is staged in the setup (see above).
     },
   },
   flight: {
     steps: 32,
-    camera: { x: 1080, y: 860, zoom: 0.7 },
+    // Tight on the car: it fills a quarter of the frame, rope ball swinging.
+    camera: { x: 1119, y: 880, zoom: 1.4 },
     setup(world) {
-      // A ramp, a gap, and a little motor car caught mid-flight over the gap.
+      // A ramp, a gap, and a big motor car caught mid-flight over the gap.
       world.rollingGround([
         [-400, WORLD.groundY], [900, WORLD.groundY],
-        [900, WORLD.groundY + 260], [1250, WORLD.groundY + 260],
-        [1250, WORLD.groundY], [WORLD.width + 400, WORLD.groundY],
+        [900, WORLD.groundY + 260], [1400, WORLD.groundY + 260],
+        [1400, WORLD.groundY], [WORLD.width + 400, WORLD.groundY],
       ]);
       // Launch ramp on the left cliff edge, for looks and for the story.
-      world.buildBeam(820, WORLD.groundY, 900, WORLD.groundY - 130, 'steel');
+      world.buildBeam(800, WORLD.groundY, 900, WORLD.groundY - 130, 'steel');
       world.buildBeam(760, WORLD.groundY, 900, WORLD.groundY - 130, 'wood');
-      // The car, staged mid-air over the gap with forward and upward speed.
-      const w1 = world.spawnWheel(1020, 880, true);
-      const w2 = world.spawnWheel(1110, 880, true);
-      world.spawnPoint(1020, 800, 4, 1);
-      world.spawnPoint(1110, 800, 4, 1);
-      world.buildBeam(1020, 880, 1020, 800, 'wood');
-      world.buildBeam(1110, 880, 1110, 800, 'wood');
-      world.buildBeam(1020, 800, 1110, 800, 'wood');
-      world.buildBeam(1020, 880, 1110, 800, 'wood');
-      world.buildBeam(1110, 880, 1020, 800, 'wood');
+      // The car, staged mid-air over the gap with forward and upward speed:
+      // two motor wheels, a tall chassis, a crate on top, a ball on a rope.
+      const w1 = world.spawnWheel(1000, 900, true);
+      const w2 = world.spawnWheel(1180, 900, true);
+      world.spawnPoint(1000, 740, 4, 1);
+      world.spawnPoint(1180, 740, 4, 1);
+      world.buildBeam(1000, 900, 1000, 740, 'wood');
+      world.buildBeam(1180, 900, 1180, 740, 'wood');
+      world.buildBeam(1000, 740, 1180, 740, 'wood');
+      world.buildBeam(1000, 900, 1180, 740, 'wood');
+      world.buildBeam(1180, 900, 1000, 740, 'wood');
+      world.spawnBox(1090, 700);
+      const hangBall = world.spawnBall(1000, 950);
+      world.buildRope(1000, 740, 1000, 950);
+      void hangBall;
       for (const p of world.engine.points) {
-        if (p.x >= 1000 && p.x <= 1130 && p.y >= 780 && p.y <= 920) p.kick(5, -2.5);
+        if (p.x >= 990 && p.x <= 1190 && p.y >= 730 && p.y <= 960) p.kick(5, -2.5);
       }
       w1.throttle = 1; w2.throttle = 1;
       world.flags.push({ x: 1420, y: WORLD.groundY, label: 'LAND HERE' });
-      world.spawnBall(1500, WORLD.groundY - 40);
-    },
-    midStep() {},
-  },
-  blast: {
-    steps: 110,
-    camera: { x: 1500, y: 800, zoom: 0.62 },
-    setup(world) {
-      world.flatGround();
-      for (let row = 0; row < 4; row++) {
-        const y = WORLD.groundY - 26 - row * 48;
-        world.spawnBox(1500, y);
-        world.spawnBox(1550, y);
-      }
-      world.buildBeam(1480, WORLD.groundY - 60, 1620, WORLD.groundY - 200, 'wood');
-      world.buildBeam(1620, WORLD.groundY - 60, 1480, WORLD.groundY - 200, 'wood');
-      world.spawnBox(1525, WORLD.groundY - 220);
-      world.spawnBomb(1525, WORLD.groundY - 30);
-      world.spawnBall(1150, WORLD.groundY - 40);
+      world.spawnBall(1380, WORLD.groundY - 40);
     },
     midStep(world, i) {
-      // Blow it late: 30 steps later the crates are still flying, mid-blast.
-      if (i === 80) {
-        const bomb = world.engine.bombs[0];
+      // Dust kicked off the wheels, so the flight reads as motion.
+      if (i > 8 && i % 3 === 0) {
+        for (const w of world.engine.wheels) {
+          world.burst(w.point.x, w.point.y, 2, '#c9b896', 'dust');
+        }
+      }
+    },
+  },
+  blast: {
+    steps: 115,
+    // Tight on the tower: crates, ring and fire fill the frame.
+    camera: { x: 1540, y: 900, zoom: 1.4 },
+    setup(world) {
+      world.flatGround();
+      // A wide crate tower, three across and five high, with beam braces.
+      for (let row = 0; row < 5; row++) {
+        const y = WORLD.groundY - 26 - row * 48;
+        world.spawnBox(1470, y);
+        world.spawnBox(1520, y);
+        world.spawnBox(1570, y);
+      }
+      world.buildBeam(1450, WORLD.groundY - 60, 1590, WORLD.groundY - 200, 'wood');
+      world.buildBeam(1590, WORLD.groundY - 60, 1450, WORLD.groundY - 200, 'wood');
+      world.spawnBox(1520, WORLD.groundY - 266);
+      // Two bombs at the base, blown a few steps apart for a double blast.
+      world.spawnBomb(1500, WORLD.groundY - 30);
+      world.spawnBomb(1560, WORLD.groundY - 30);
+      world.spawnBox(1300, WORLD.groundY - 30);
+      world.spawnBox(1750, WORLD.groundY - 30);
+      world.spawnBall(1250, WORLD.groundY - 40);
+      world.spawnWheel(1780, WORLD.groundY - 30, false);
+    },
+    midStep(world, i) {
+      // Blow it late: 20 steps later the crates are still flying, the ring is
+      // wide open and the fire has not faded yet.
+      if (i === 95 || i === 100) {
+        const bomb = world.engine.bombs.find((b) => b.live);
         if (bomb) world.engine.detonate(bomb);
       }
     },
   },
   win: {
     steps: 150,
-    camera: { x: 1250, y: 760, zoom: 0.6 },
+    // Tight on a wide tower: it fills the middle third of the frame.
+    camera: { x: 1300, y: 800, zoom: 1.15 },
     banner: 'LEVEL COMPLETE ★★★',
     setup(world) {
       world.flatGround();
-      world.stars.push({ x: 1250, y: 470, taken: false });
-      // A tall triangulated tower, ball resting on the top beam by the star.
-      const baseX = 1180;
-      for (let level = 0; level < 6; level++) {
-        const y0 = WORLD.groundY - level * 95;
-        const y1 = y0 - 95;
-        const w = 130 - level * 12;
+      world.stars.push({ x: 1300, y: 700, taken: false });
+      // A wide triangulated tower, ball resting on the top beam by the star.
+      const baseX = 1150;
+      for (let level = 0; level < 5; level++) {
+        const y0 = WORLD.groundY - level * 85;
+        const y1 = y0 - 85;
+        const w = 300 - level * 16;
         world.buildBeam(baseX, y0, baseX + w, y0, level < 2 ? 'steel' : 'wood');
         world.buildBeam(baseX, y1, baseX + w, y1, 'wood');
         world.buildBeam(baseX, y0, baseX + w, y1, 'wood');
@@ -292,9 +342,9 @@ export const SHOT_SCENES = {
         world.buildBeam(baseX, y0, baseX, y1, 'wood');
         world.buildBeam(baseX + w, y0, baseX + w, y1, 'wood');
       }
-      world.spawnBall(1215, WORLD.groundY - 6 * 95 - 55);
+      world.spawnBall(1300, WORLD.groundY - 5 * 85 - 55);
       world.spawnBox(900, WORLD.groundY - 30);
-      world.spawnBox(1560, WORLD.groundY - 30);
+      world.spawnBox(1600, WORLD.groundY - 30);
       world.spawnWheel(1000, WORLD.groundY - 30, false);
     },
     midStep(world) {

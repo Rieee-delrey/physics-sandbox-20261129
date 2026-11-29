@@ -315,7 +315,11 @@ export class Renderer {
       const a = Math.max(0, pt.life / pt.maxLife);
       ctx.globalAlpha = a;
       ctx.fillStyle = pt.colour;
-      if (pt.kind === 'smoke') {
+      if (pt.kind === 'ring') {
+        ctx.strokeStyle = pt.colour;
+        ctx.lineWidth = Math.max(2, 14 * a);
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.stroke();
+      } else if (pt.kind === 'smoke') {
         ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size * (2 - a), 0, Math.PI * 2); ctx.fill();
       } else if (pt.kind === 'fire') {
         ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size * a, 0, Math.PI * 2); ctx.fill();
@@ -330,6 +334,11 @@ export class Renderer {
     if (!ui.banner) return;
     const W = this.canvas.width;
     ctx.save();
+    // A solid band behind the banner so clouds never wash the text out.
+    ctx.fillStyle = 'rgba(38,40,37,0.95)';
+    ctx.fillRect(0, 84, W, 112);
+    ctx.fillStyle = '#d8a24a';
+    ctx.fillRect(0, 196, W, 4);
     ctx.textAlign = 'center';
     ctx.font = 'bold 44px sans-serif';
     ctx.shadowColor = 'rgba(0,0,0,0.45)';
