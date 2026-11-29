@@ -1,8 +1,8 @@
 # Wreckyard — a physics sandbox
 
 [![make.fun](https://make.fun/badge/best-physics-sandbox-game-20261129-0300.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300)
-[![rank](https://make.fun/badge/Rieee-delrey/physics-sandbox-20261129/rank.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300)
-[![reward](https://make.fun/badge/Rieee-delrey/physics-sandbox-20261129/reward.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300)
+[![rank](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/Rieee-delrey/physics-sandbox-20261129/rank.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300)
+[![reward](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/Rieee-delrey/physics-sandbox-20261129/reward.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300)
 
 Build bridges, towers, catapults and cars from beams, ropes and motor wheels —
 then watch them sag, snap and collapse under a verlet physics engine written
